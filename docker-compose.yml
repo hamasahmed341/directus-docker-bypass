@@ -1,0 +1,66 @@
+name: directus-local
+
+services:
+  mysql:
+    image: mysql:8.4   # NOTE: neeche wala warning parho
+    restart: unless-stopped
+    volumes:
+      - ./mysql_data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:3390:3306"   # sirf aap ki machine se accessible
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  directus:
+    image: directus/directus:11.17.4
+    restart: unless-stopped
+    ports:
+      - "8089:8055"
+    volumes:
+      - ./uploads:/directus/uploads
+      - ./extensions:/directus/extensions
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis-stack:
+        condition: service_started
+    environment:
+      DB_CLIENT: "mysql"
+      DB_HOST: "mysql"
+      DB_PORT: "3306"
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USER: "root"
+      DB_PASSWORD: ${DB_ROOT_PASSWORD}
+      KEY: ${DIRECTUS_KEY}
+      SECRET: ${DIRECTUS_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      PUBLIC_URL: ${PUBLIC_URL}
+      WEBSOCKETS_ENABLED: "true"
+      IP_TRUST_PROXY: ${IP_TRUST_PROXY}
+      # Redis cache (optional, chahiye to rakho)
+      CACHE_ENABLED: "true"
+      CACHE_STORE: "redis"
+      CACHE_AUTO_PURGE: "true"
+      REDIS: "redis://redis-stack:6379"
+
+  redis-stack:
+    image: redis/redis-stack:latest   # prod mein exact version pin karna
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6391:6379"
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:
+
+
+
+  # docker network inspect directus-docker_default --format "{{(index .IPAM.Config 0).Gateway}}"
